@@ -1,0 +1,560 @@
+<!doctype html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Argox Label</title>
+<style>
+  :root {
+    --bg: #f4f5f7; --panel: #ffffff; --text: #1d2330; --muted: #5d6677; --line: #d9dde5;
+    --accent: #1f5fd1; --accent-text: #ffffff; --ok: #14733a; --err: #b3261e; --paper: #e9ecf1;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #14171d; --panel: #1d222b; --text: #e8ebf1; --muted: #9aa3b4; --line: #323a48;
+      --accent: #5b92f0; --accent-text: #0b1220; --ok: #5fd08a; --err: #ff8a80; --paper: #0f1217;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.45 "Segoe UI", system-ui, sans-serif; }
+  header { padding: 14px 16px; border-bottom: 1px solid var(--line); background: var(--panel); }
+  header h1 { margin: 0; font-size: 18px; font-weight: 600; }
+  header p { margin: 2px 0 0; color: var(--muted); font-size: 13px; }
+  main { display: grid; grid-template-columns: minmax(300px, 400px) 1fr; gap: 16px; padding: 16px; max-width: 1200px; margin: 0 auto; }
+  @media (max-width: 760px) { main { grid-template-columns: 1fr; } }
+  section { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px; }
+  label { display: block; font-size: 13px; color: var(--muted); margin: 12px 0 4px; }
+  label:first-child { margin-top: 0; }
+  textarea, select, input[type=number] {
+    width: 100%; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px;
+    background: var(--bg); color: var(--text); font: inherit;
+  }
+  textarea { min-height: 96px; resize: vertical; }
+  .row { display: flex; gap: 10px; }
+  .row > div { flex: 1; min-width: 0; }
+  .checks { display: flex; gap: 14px; flex-wrap: wrap; margin-top: 12px; }
+  .checks label { display: flex; align-items: center; gap: 6px; margin: 0; color: var(--text); font-size: 14px; }
+  .chips { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; }
+  .chip, .seg button {
+    padding: 5px 10px; border: 1px solid var(--line); border-radius: 999px; background: var(--bg);
+    color: var(--text); font: inherit; font-size: 13px; cursor: pointer;
+  }
+  .chip.active, .seg button.active { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
+  .seg { display: flex; gap: 6px; }
+  .seg button { border-radius: 8px; flex: 1; }
+  input[type=range] { width: 100%; }
+  .actions { display: flex; gap: 10px; margin-top: 16px; }
+  .btn {
+    padding: 10px 16px; border-radius: 8px; border: 1px solid var(--accent); background: var(--accent);
+    color: var(--accent-text); font: inherit; font-weight: 600; cursor: pointer; flex: 1;
+  }
+  .btn.secondary { background: transparent; color: var(--accent); flex: 0 0 auto; }
+  .btn:disabled { opacity: .5; cursor: default; }
+  #status { margin-top: 10px; min-height: 22px; font-size: 14px; }
+  #status.ok { color: var(--ok); } #status.err { color: var(--err); }
+  .preview-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
+  .preview-head span { color: var(--muted); font-size: 13px; }
+  .stage { background: var(--paper); border-radius: 8px; padding: 18px; overflow: auto; max-height: 75vh; }
+  .stage canvas { display: block; margin: 0 auto; background: #fff; box-shadow: 0 1px 6px rgba(0,0,0,.35); image-rendering: pixelated; }
+  .warn { color: var(--err); font-size: 13px; margin-top: 8px; min-height: 18px; }
+  .note { color: var(--muted); font-size: 12px; margin-top: 10px; }
+  header.top { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+  dialog {
+    width: min(560px, calc(100% - 32px)); max-height: 85vh; padding: 0; overflow: auto;
+    border: 1px solid var(--line); border-radius: 12px; background: var(--panel); color: var(--text);
+  }
+  dialog::backdrop { background: rgba(0, 0, 0, .5); }
+  .help-head {
+    position: sticky; top: 0; display: flex; justify-content: space-between; align-items: center;
+    padding: 12px 16px; background: var(--panel); border-bottom: 1px solid var(--line);
+  }
+  .help-head h2 { margin: 0; font-size: 17px; }
+  .help-body { padding: 4px 16px 16px; font-size: 14px; }
+  .help-body h3 { margin: 16px 0 6px; font-size: 14px; }
+  .help-body ol, .help-body ul { margin: 0; padding-left: 20px; }
+  .help-body li { margin: 4px 0; }
+  .help-body p { margin: 10px 0; }
+  .dlg-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 16px; }
+  .dlg-actions .btn { flex: 1 1 auto; padding: 9px 12px; }
+  .dlg-actions .btn.secondary { flex: 1 1 auto; }
+</style>
+</head>
+<body>
+<header class="top">
+  <div>
+    <h1>Argox label</h1>
+    <p>Tekst op doorlopend materiaal, lokaal op deze pc. Voorbeeld op ware grootte (100%).</p>
+  </div>
+  <button type="button" class="chip" id="helpBtn" aria-haspopup="dialog">? Help</button>
+</header>
+
+<dialog id="help" aria-labelledby="helpTitle">
+  <div class="help-head">
+    <h2 id="helpTitle">Hoe werkt het?</h2>
+    <button type="button" class="chip" id="helpClose">Sluiten</button>
+  </div>
+  <div class="help-body">
+    <h3>Afdrukken in 4 stappen</h3>
+    <ol>
+      <li>Typ je tekst bij <b>Tekst</b>. Een nieuwe regel maak je met Enter.</li>
+      <li>Kies een <b>Lettertype</b> en een <b>Grootte</b>. Het voorbeeld rechts laat precies zien hoe het label wordt.</li>
+      <li>Zet de <b>Rolbreedte</b> op de breedte van het papier in de printer, bijvoorbeeld 70 mm.</li>
+      <li>Klik op <b>Afdrukken</b>. De lengte van het label past zich aan de tekst aan.</li>
+    </ol>
+
+    <h3>Wat doen de instellingen?</h3>
+    <ul>
+      <li><b>Grootte (pt)</b>: hoe groot de letters zijn. Groter getal, grotere letters.</li>
+      <li><b>Regelafstand</b>: ruimte tussen de regels.</li>
+      <li><b>Uitlijning</b>: tekst links, in het midden of rechts.</li>
+      <li><b>Marge</b>: lege rand rondom de tekst.</li>
+      <li><b>Verschuiving</b>: schuift alles naar links (min) of rechts (plus). Gebruik dit als de tekst op het label niet precies in het midden staat.</li>
+      <li><b>Draaiing</b>: met 90&deg; of 270&deg; loopt de tekst langs de rol. Handig voor een lange tekst op smal papier.</li>
+      <li><b>Zwartheid</b>: hoger = dikkere, zwartere letters. Vallen dunne letters weg? Zet hem hoger. Lopen letters dicht? Zet hem lager.</li>
+      <li><b>Aantal</b>: hoeveel keer hetzelfde label wordt afgedrukt.</li>
+      <li><b>Controle</b>: test of alles klopt, zonder iets af te drukken.</li>
+    </ul>
+
+    <h3>Als er iets misgaat</h3>
+    <ul>
+      <li><b>Er komt niets uit en de lampjes knipperen</b>: zet de printer uit en weer aan, wacht tot de lampjes rustig branden en probeer opnieuw.</li>
+      <li><b>De tekst staat niet in het midden</b>: gebruik <b>Verschuiving</b>, meet hoeveel mm het scheelt en vul dat in.</li>
+      <li><b>&ldquo;Tekst te hoog voor de rolbreedte&rdquo;</b>: kies een kleiner lettertype, een kleinere marge, of draai de tekst 90&deg;.</li>
+      <li><b>&ldquo;Server niet bereikbaar&rdquo;</b>: de app draait niet meer. Start hem opnieuw (<b>start.bat</b> op Windows, <b>start.sh</b> op Linux) en laad deze pagina opnieuw.</li>
+    </ul>
+
+    <p class="note">Je instellingen worden onthouden in deze browser. De app werkt alleen op deze pc.</p>
+  </div>
+</dialog>
+
+<dialog id="result" aria-labelledby="resultTitle">
+  <div class="help-head">
+    <h2 id="resultTitle"></h2>
+  </div>
+  <div class="help-body">
+    <p id="resultIntro"></p>
+    <p id="resultDetail" class="note"></p>
+    <div id="resultSteps"></div>
+    <p id="resultMsg" class="note"></p>
+    <div class="dlg-actions" id="resultActions"></div>
+  </div>
+</dialog>
+<main>
+  <section>
+    <label for="text">Tekst</label>
+    <textarea id="text">Test Argox OS-214</textarea>
+
+    <label for="font">Lettertype</label>
+    <select id="font"></select>
+
+    <div class="row">
+      <div>
+        <label for="size">Grootte (pt)</label>
+        <input id="size" type="number" min="6" max="300" step="1" value="28">
+      </div>
+      <div>
+        <label for="spacing">Regelafstand</label>
+        <input id="spacing" type="number" min="0.8" max="3" step="0.05" value="1.15">
+      </div>
+    </div>
+
+    <div class="checks">
+      <label><input id="bold" type="checkbox"> Vet</label>
+      <label><input id="italic" type="checkbox"> Cursief</label>
+      <label><input id="underline" type="checkbox"> Onderstreept</label>
+    </div>
+
+    <label>Uitlijning</label>
+    <div class="seg" id="align">
+      <button type="button" data-v="left">Links</button>
+      <button type="button" data-v="center" class="active">Midden</button>
+      <button type="button" data-v="right">Rechts</button>
+    </div>
+
+    <div class="row">
+      <div>
+        <label for="roll">Rolbreedte (mm)</label>
+        <input id="roll" type="number" min="20" max="104" step="1" value="70">
+      </div>
+      <div>
+        <label for="margin">Marge (mm)</label>
+        <input id="margin" type="number" min="0" max="20" step="0.5" value="2">
+      </div>
+    </div>
+    <div class="chips" id="rollChips"></div>
+
+    <label for="offset">Verschuiving (mm) &ndash; plus = naar rechts, min = naar links</label>
+    <input id="offset" type="number" min="-30" max="30" step="0.5" value="0">
+
+    <label for="rotate">Draaiing</label>
+    <select id="rotate">
+      <option value="0">0&deg; &ndash; tekst over de rolbreedte</option>
+      <option value="90">90&deg; &ndash; tekst langs de rol (rechtsom)</option>
+      <option value="270">270&deg; &ndash; tekst langs de rol (linksom)</option>
+      <option value="180">180&deg; &ndash; ondersteboven</option>
+    </select>
+
+    <label for="threshold">Zwartheid: <span id="thresholdVal">160</span></label>
+    <input id="threshold" type="range" min="60" max="220" step="5" value="160">
+
+    <div class="row">
+      <div>
+        <label for="copies">Aantal</label>
+        <input id="copies" type="number" min="1" max="20" step="1" value="1">
+      </div>
+      <div>
+        <label for="printer">Printer</label>
+        <select id="printer"></select>
+      </div>
+    </div>
+
+    <div class="actions">
+      <button class="btn" id="printBtn" type="button">Afdrukken</button>
+      <button class="btn secondary" id="dryBtn" type="button" title="Controleert alles, maar print niet">Controle</button>
+    </div>
+    <div id="status" role="status"></div>
+  </section>
+
+  <section>
+    <div class="preview-head">
+      <strong>Voorbeeld</strong>
+      <span id="info"></span>
+      <div class="chips" id="zoomChips" style="margin:0"></div>
+    </div>
+    <div class="stage"><canvas id="preview" width="560" height="120"></canvas></div>
+    <div class="warn" id="warn"></div>
+    <div class="note">Het voorbeeld is exact wat de printer krijgt: zwart-wit, 8 punten per mm (203 dpi). De lengte volgt de tekst.</div>
+  </section>
+</main>
+
+<script>
+const $ = id => document.getElementById(id);
+const PX_PER_MM = 8;               // OS-214: 203,2 dpi
+const CSS_PX_PER_MM = 96 / 25.4;
+const STORE_KEY = 'argox-label-v1';
+let zoom = 1;
+let cfg = { maxHeightMm: 1000, maxWidthMm: 104 };
+
+function loadSaved() { try { return JSON.parse(localStorage.getItem(STORE_KEY) || '{}'); } catch (e) { return {}; } }
+function save() {
+  try { localStorage.setItem(STORE_KEY, JSON.stringify(readOpts(true))); } catch (e) { /* niet erg */ }
+}
+
+function clampNum(el, min, max, fallback) {
+  const v = parseFloat(String(el.value).replace(',', '.'));
+  if (!isFinite(v)) return fallback;
+  return Math.min(max, Math.max(min, v));
+}
+
+function readOpts(forSave) {
+  const o = {
+    text: $('text').value,
+    font: $('font').value,
+    pt: clampNum($('size'), 6, 300, 28),
+    spacing: clampNum($('spacing'), 0.8, 3, 1.15),
+    bold: $('bold').checked, italic: $('italic').checked, underline: $('underline').checked,
+    align: document.querySelector('#align .active').dataset.v,
+    rollMm: clampNum($('roll'), 20, cfg.maxWidthMm, 70),
+    margin: clampNum($('margin'), 0, 20, 2),
+    offset: clampNum($('offset'), -30, 30, 0),
+    rotate: parseInt($('rotate').value, 10),
+    threshold: clampNum($('threshold'), 60, 220, 160),
+    copies: Math.round(clampNum($('copies'), 1, 20, 1)),
+    printer: $('printer').value
+  };
+  return o;
+}
+
+function wrapParagraph(ctx, text, maxW) {
+  if (text === '') return [''];
+  const words = text.split(/(\s+)/).filter(s => s.length);
+  const lines = []; let cur = '';
+  const pushLong = word => {            // woord breder dan de regel: op tekens afbreken
+    let part = '';
+    for (const ch of word) {
+      if (ctx.measureText(part + ch).width > maxW && part) { lines.push(part); part = ch; } else part += ch;
+    }
+    return part;
+  };
+  for (const w of words) {
+    const test = cur + w;
+    if (ctx.measureText(test).width <= maxW) { cur = test; continue; }
+    if (cur.trim()) { lines.push(cur.trimEnd()); cur = ''; }
+    const wt = w.trimStart();
+    if (ctx.measureText(wt).width <= maxW) cur = wt; else cur = pushLong(wt);
+  }
+  lines.push(cur.trimEnd());
+  return lines;
+}
+
+function buildCanvas(o) {
+  const fs = o.pt * 203.2 / 72;
+  const fontStr = (o.italic ? 'italic ' : '') + (o.bold ? 'bold ' : '') + fs + 'px "' + o.font + '"';
+  const m = document.createElement('canvas').getContext('2d');
+  m.font = fontStr;
+
+  const rollPx = Math.round(o.rollMm * PX_PER_MM);
+  const mPx = Math.round(o.margin * PX_PER_MM);
+  const along = (o.rotate === 90 || o.rotate === 270);      // tekst langs de rol
+  const paragraphs = o.text.replace(/\r/g, '').split('\n');
+  const maxW = rollPx - 2 * mPx;
+  const warnings = [];
+
+  let lines;
+  if (along) lines = paragraphs;
+  else {
+    if (maxW < fs) warnings.push('De marge is te groot voor deze rolbreedte.');
+    lines = [].concat(...paragraphs.map(p => wrapParagraph(m, p, Math.max(maxW, 1))));
+  }
+  const lh = fs * o.spacing;
+  const contentW = Math.max(1, ...lines.map(l => m.measureText(l).width));
+  const contentH = lines.length * lh;
+
+  let lw, lhgt, yStart;
+  if (!along) { lw = rollPx; lhgt = Math.max(Math.ceil(contentH + 2 * mPx), 16); yStart = mPx; }
+  else {
+    lw = Math.max(Math.ceil(contentW + 2 * mPx), 16); lhgt = rollPx;
+    yStart = Math.max(mPx, (rollPx - contentH) / 2);
+    if (contentH + 2 * mPx > rollPx + 0.5) warnings.push('De tekst is te hoog voor de rolbreedte: verklein het lettertype of de marge.');
+  }
+
+  const layout = document.createElement('canvas');
+  layout.width = lw; layout.height = lhgt;
+  const c = layout.getContext('2d');
+  c.fillStyle = '#fff'; c.fillRect(0, 0, lw, lhgt);
+  c.fillStyle = '#000'; c.font = fontStr; c.textBaseline = 'middle'; c.textAlign = o.align;
+  const x = o.align === 'left' ? mPx : o.align === 'right' ? lw - mPx : lw / 2;
+  lines.forEach((line, i) => {
+    const y = yStart + (i + 0.5) * lh;
+    c.fillText(line, x, y);
+    if (o.underline && line) {
+      const w = c.measureText(line).width;
+      const x0 = o.align === 'left' ? x : o.align === 'right' ? x - w : x - w / 2;
+      const th = Math.max(1, Math.round(fs / 14));
+      c.fillRect(x0, Math.round(y + fs * 0.5), w, th);
+    }
+  });
+
+  let out;
+  if (o.rotate === 0) out = layout;
+  else {
+    out = document.createElement('canvas');
+    const oc = out.getContext('2d');
+    if (o.rotate === 180) { out.width = lw; out.height = lhgt; oc.translate(lw, lhgt); oc.rotate(Math.PI); }
+    else if (o.rotate === 90) { out.width = lhgt; out.height = lw; oc.translate(lhgt, 0); oc.rotate(Math.PI / 2); }
+    else { out.width = lhgt; out.height = lw; oc.translate(0, lw); oc.rotate(-Math.PI / 2); }
+    oc.fillStyle = '#fff'; oc.fillRect(-10, -10, Math.max(lw, lhgt) + 20, Math.max(lw, lhgt) + 20);
+    oc.drawImage(layout, 0, 0);
+  }
+
+  // Horizontale verschuiving om de afwijking van de printer te corrigeren.
+  const shiftPx = Math.round(o.offset * PX_PER_MM);
+  if (shiftPx !== 0) {
+    const shifted = document.createElement('canvas');
+    shifted.width = out.width; shifted.height = out.height;
+    const sc = shifted.getContext('2d');
+    sc.fillStyle = '#fff'; sc.fillRect(0, 0, shifted.width, shifted.height);
+    sc.drawImage(out, shiftPx, 0);
+    out = shifted;
+  }
+
+  // Zwart-wit maken zoals de thermische kop het ziet.
+  const octx = out.getContext('2d');
+  const img = octx.getImageData(0, 0, out.width, out.height);
+  const d = img.data, thr = o.threshold;
+  for (let i = 0; i < d.length; i += 4) {
+    const lum = d[i] * 0.3 + d[i + 1] * 0.59 + d[i + 2] * 0.11;
+    const v = lum < thr ? 0 : 255;
+    d[i] = d[i + 1] = d[i + 2] = v; d[i + 3] = 255;
+  }
+  octx.putImageData(img, 0, 0);
+
+  const heightMm = out.height / PX_PER_MM;
+  if (heightMm > cfg.maxHeightMm) warnings.push('De afdruk is langer dan ' + cfg.maxHeightMm + ' mm en kan niet worden afgedrukt.');
+  return { canvas: out, warnings, heightMm, tooLong: heightMm > cfg.maxHeightMm };
+}
+
+let current = null;
+function render() {
+  const o = readOpts();
+  $('thresholdVal').textContent = o.threshold;
+  current = buildCanvas(o);
+  const p = $('preview'), out = current.canvas;
+  p.width = out.width; p.height = out.height;
+  p.getContext('2d').drawImage(out, 0, 0);
+  p.style.width = (out.width / PX_PER_MM * CSS_PX_PER_MM * zoom) + 'px';
+  p.style.height = (out.height / PX_PER_MM * CSS_PX_PER_MM * zoom) + 'px';
+  $('info').textContent = (out.width / PX_PER_MM).toFixed(0) + ' mm breed × ' + current.heightMm.toFixed(1) + ' mm lang';
+  $('warn').textContent = current.warnings.join(' ');
+  $('printBtn').disabled = current.tooLong || !o.printer;
+  $('dryBtn').disabled = current.tooLong || !o.printer;
+  syncChips(); save();
+}
+
+function setStatus(msg, cls) { const s = $('status'); s.textContent = msg; s.className = cls || ''; }
+
+async function send(dry) {
+  const o = readOpts();
+  const built = buildCanvas(o);
+  if (built.tooLong) return;
+  const blob = await new Promise(r => built.canvas.toBlob(r, 'image/png'));
+  const widthMm = built.canvas.width / PX_PER_MM;
+  const url = '/api/print?widthMm=' + widthMm + '&copies=' + o.copies + '&printer=' + encodeURIComponent(o.printer) + (dry ? '&dry=1' : '');
+  $('printBtn').disabled = $('dryBtn').disabled = true;
+  setStatus(dry ? 'Controleren…' : 'Versturen…', '');
+  try {
+    const res = await fetch(url, { method: 'POST', headers: { 'X-Label-App': '1', 'Content-Type': 'image/png' }, body: blob });
+    const data = await res.json().catch(() => ({ ok: false, message: 'Onverwacht antwoord van de server.' }));
+    setStatus(data.message || (data.ok ? 'Klaar.' : 'Mislukt.'), data.ok ? 'ok' : 'err');
+    if (data.ok && !dry) await watchPrint(o.printer);
+  } catch (e) {
+    setStatus('Server niet bereikbaar. Is de app nog gestart?', 'err');
+  } finally {
+    render();
+  }
+}
+
+// ---- Controle na het afdrukken en popup met uitleg ----
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const API_HEADERS = { 'X-Label-App': '1' };
+
+async function getStatus(printer) {
+  const res = await fetch('/api/status?printer=' + encodeURIComponent(printer), { headers: API_HEADERS });
+  const data = await res.json();
+  if (!data.ok) throw new Error(data.message || 'Status ophalen mislukt');
+  return data;
+}
+
+// Wacht tot de Windows-wachtrij leeg is (opdracht doorgestuurd) of Windows een fout meldt.
+async function watchPrint(printer) {
+  setStatus('Verstuurd. Wachten tot de printer klaar is…', '');
+  const started = Date.now();
+  let last = null;
+  while (Date.now() - started < 25000) {
+    await sleep(1000);
+    try { last = await getStatus(printer); } catch (e) { setStatus('Verstuurd naar ' + printer + '.', 'ok'); return showResult('done', null); }
+    if (last.state === 'error') { setStatus('De printer meldt een fout.', 'err'); return showResult('error', last); }
+    if (last.jobs.length === 0) { setStatus('Verstuurd naar ' + printer + '.', 'ok'); return showResult('done', last); }
+  }
+  setStatus('De printer reageert niet.', 'err');
+  showResult('timeout', last);
+}
+
+function describeStatus(st) {
+  if (!st) return '';
+  const parts = [];
+  if (st.printerStatus && st.printerStatus !== 'Normal') parts.push('Printer: ' + st.printerStatus);
+  (st.jobs || []).forEach(j => parts.push('Opdracht ' + j.id + ': ' + j.status));
+  return parts.length ? 'Windows meldt: ' + parts.join(' • ') : '';
+}
+
+const TROUBLE_STEPS = '<p><b>Wat kun je doen?</b></p><ol>' +
+  '<li>Zet de printer <b>uit</b>, wacht 5 seconden en zet hem weer <b>aan</b>. Wacht tot de lampjes rustig branden (niet knipperen).</li>' +
+  '<li>Controleer of de papierrol erin zit en onder de sensor doorloopt, of de kop dicht is en of de kabel goed vastzit.</li>' +
+  '<li>Staan er nog opdrachten vast? Klik op <b>Wachtrij leegmaken</b> en daarna op <b>Opnieuw afdrukken</b>. Anders worden oude opdrachten ook nog afgedrukt.</li>' +
+  '</ol>';
+
+function dlgButton(label, secondary, handler) {
+  const b = document.createElement('button');
+  b.type = 'button'; b.className = 'btn' + (secondary ? ' secondary' : ''); b.textContent = label; b.onclick = handler;
+  return b;
+}
+
+async function clearQueue() {
+  const msg = $('resultMsg');
+  try {
+    const res = await fetch('/api/clear-queue?printer=' + encodeURIComponent(readOpts().printer), { method: 'POST', headers: API_HEADERS });
+    const data = await res.json();
+    msg.textContent = data.ok ? ('Wachtrij leeggemaakt (' + data.removed + ' opdracht' + (data.removed === 1 ? '' : 'en') + ').') : (data.message || 'Leegmaken mislukt.');
+  } catch (e) { msg.textContent = 'Leegmaken mislukt: server niet bereikbaar.'; }
+}
+
+function showResult(kind, st) {
+  const d = $('result'), actions = $('resultActions');
+  actions.textContent = '';
+  $('resultMsg').textContent = '';
+  $('resultDetail').textContent = describeStatus(st);
+  const close = () => d.close();
+  const retry = () => { d.close(); send(false); };
+  const trouble = [dlgButton('Opnieuw afdrukken', false, retry), dlgButton('Wachtrij leegmaken', true, clearQueue), dlgButton('Sluiten', true, close)];
+
+  if (kind === 'done') {
+    $('resultTitle').textContent = 'Afdruk klaar';
+    $('resultIntro').innerHTML = '<b>Het lint is klaar.</b> Je kunt het nu afknippen.';
+    $('resultDetail').textContent = 'Klopt de afdruk niet, of knipperen de lampjes? Kies dan “Er klopt iets niet”.';
+    $('resultSteps').innerHTML = '';
+    actions.append(
+      dlgButton('Klaar', false, close),
+      dlgButton('Nog een keer afdrukken', true, retry),
+      dlgButton('Er klopt iets niet', true, () => showResult('help', st))
+    );
+  } else if (kind === 'help') {
+    $('resultTitle').textContent = 'Er klopt iets niet';
+    $('resultIntro').textContent = 'Knipperen de lampjes, komt er niets uit of komt er iets verkeerds uit?';
+    $('resultSteps').innerHTML = TROUBLE_STEPS;
+    actions.append(...trouble);
+  } else {
+    $('resultTitle').textContent = kind === 'error' ? 'De printer meldt een fout' : 'De printer reageert niet';
+    $('resultIntro').textContent = kind === 'error'
+      ? 'De afdruk is niet gelukt of blijft hangen. Vaak knipperen dan de lampjes op de printer.'
+      : 'De opdracht staat na 25 seconden nog in de wachtrij. De printer verwerkt hem niet.';
+    $('resultSteps').innerHTML = TROUBLE_STEPS;
+    actions.append(...trouble);
+  }
+  if (!d.open) d.showModal();
+}
+
+function syncChips() {
+  const roll = parseInt($('roll').value, 10);
+  document.querySelectorAll('#rollChips .chip').forEach(b => b.classList.toggle('active', parseInt(b.dataset.v, 10) === roll));
+  document.querySelectorAll('#zoomChips .chip').forEach(b => b.classList.toggle('active', parseFloat(b.dataset.v) === zoom));
+}
+
+async function init() {
+  const saved = loadSaved();
+  try {
+    const res = await fetch('/api/config');
+    cfg = Object.assign(cfg, await res.json());
+  } catch (e) { setStatus('Server niet bereikbaar. Start de app opnieuw.', 'err'); }
+
+  const fonts = (cfg.fonts && cfg.fonts.length) ? cfg.fonts : ['Arial', 'Courier New', 'Times New Roman', 'Verdana'];
+  fonts.forEach(f => { const op = document.createElement('option'); op.value = f; op.textContent = f; $('font').appendChild(op); });
+  $('font').value = fonts.includes(saved.font) ? saved.font : (fonts.includes('Arial') ? 'Arial' : fonts[0]);
+
+  (cfg.printers || []).forEach(p => { const op = document.createElement('option'); op.value = p; op.textContent = p; $('printer').appendChild(op); });
+  const printers = cfg.printers || [];
+  $('printer').value = printers.includes(saved.printer) ? saved.printer : (cfg.defaultPrinter || '');
+
+  if (typeof saved.text === 'string') $('text').value = saved.text;
+  ['size:pt', 'spacing:spacing', 'roll:rollMm', 'margin:margin', 'offset:offset', 'threshold:threshold', 'copies:copies'].forEach(pair => {
+    const [id, key] = pair.split(':'); if (saved[key] != null) $(id).value = saved[key];
+  });
+  ['bold', 'italic', 'underline'].forEach(k => { if (typeof saved[k] === 'boolean') $(k).checked = saved[k]; });
+  if (saved.rotate != null) $('rotate').value = String(saved.rotate);
+  if (saved.align) document.querySelectorAll('#align button').forEach(b => b.classList.toggle('active', b.dataset.v === saved.align));
+
+  [50, 60, 70, 80, 90, 100].forEach(mm => {
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'chip'; b.dataset.v = mm; b.textContent = mm + ' mm';
+    b.onclick = () => { $('roll').value = mm; render(); }; $('rollChips').appendChild(b);
+  });
+  [[0.75, '75%'], [1, '100%'], [1.5, '150%'], [2, '200%']].forEach(([z, label]) => {
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'chip'; b.dataset.v = z; b.textContent = label;
+    b.onclick = () => { zoom = z; render(); }; $('zoomChips').appendChild(b);
+  });
+  document.querySelectorAll('#align button').forEach(b => b.onclick = () => {
+    document.querySelectorAll('#align button').forEach(x => x.classList.remove('active')); b.classList.add('active'); render();
+  });
+  document.querySelectorAll('textarea, select, input').forEach(el => { el.addEventListener('input', render); el.addEventListener('change', render); });
+  $('helpBtn').onclick = () => $('help').showModal();
+  $('helpClose').onclick = () => $('help').close();
+  $('help').addEventListener('click', e => { if (e.target === $('help')) $('help').close(); });
+  $('printBtn').onclick = () => send(false);
+  $('dryBtn').onclick = () => send(true);
+
+  if (document.fonts && document.fonts.ready) await document.fonts.ready;
+  render();
+}
+init();
+</script>
+</body>
+</html>

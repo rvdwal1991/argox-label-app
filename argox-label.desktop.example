@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Argox Label
+Comment=Tekstlabels afdrukken op de Argox-printer
+# Pas het pad aan naar de map waar je de app hebt gezet.
+Exec=sh -c 'cd "/PAD/NAAR/argox-label-app" && ./start.sh'
+Terminal=true
+Categories=Utility;

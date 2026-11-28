@@ -1,0 +1,7 @@
+# Zorgt dat scripts hun juiste regeleinden houden op elk besturingssysteem.
+*.sh   text eol=lf
+*.py   text eol=lf
+*.html text eol=lf
+*.ps1  text eol=lf
+*.bat  text eol=crlf
+*.desktop.example text eol=lf
