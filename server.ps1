@@ -201,7 +201,16 @@ function Invoke-Request($ctx) {
 $listener = New-Object System.Net.HttpListener
 $listener.Prefixes.Add("$OwnOrigin/")
 try { $listener.Start() }
-catch { Write-Host "Kan niet starten op poort $Port (is hij al in gebruik?): $($_.Exception.Message)"; exit 1 }
+catch {
+  # Waarschijnlijk draait de app al (bijvoorbeeld door de opstartmap): dan alleen de pagina openen.
+  if ($Open) {
+    Write-Host "Poort $Port is al in gebruik; de app draait waarschijnlijk al. De pagina wordt geopend."
+    Start-Process "$OwnOrigin/"
+    exit 0
+  }
+  Write-Host "Kan niet starten op poort $Port (is hij al in gebruik?): $($_.Exception.Message)"
+  exit 1
+}
 
 Write-Host "Label-app draait op $OwnOrigin/  (stoppen: Ctrl+C of dit venster sluiten)"
 if ($Open) { Start-Process "$OwnOrigin/" }

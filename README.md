@@ -138,7 +138,7 @@ powershell.exe -NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File "C:\
 
 Je stopt de app dan via Taakbeheer door het PowerShell-proces te beëindigen.
 
-**Automatisch starten met Windows:** druk op Win+R, typ `shell:startup` en zet daar een kopie van de snelkoppeling.
+**Automatisch starten met Windows:** druk op Win+R, typ `shell:startup` en zet daar een snelkoppeling in. Handig is de variant zonder venster (zie hierboven, zonder `-Open`): de app draait dan op de achtergrond en je opent hem met de snelkoppeling naar `start.bat` op het bureaublad. Draait de app al, dan opent `start.bat` alleen de pagina en start hij niet nog een keer.
 
 **Snelkoppeling naar de pagina zelf** (als de app al draait): maak op dezelfde manier een snelkoppeling met als locatie `http://127.0.0.1:8765/`.
 
