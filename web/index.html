@@ -59,6 +59,20 @@
   .stage canvas { display: block; margin: 0 auto; background: #fff; box-shadow: 0 1px 6px rgba(0,0,0,.35); image-rendering: pixelated; }
   .warn { color: var(--err); font-size: 13px; margin-top: 8px; min-height: 18px; }
   .note { color: var(--muted); font-size: 12px; margin-top: 10px; }
+  .labelrow { position: relative; display: flex; justify-content: space-between; align-items: flex-end; margin-bottom: 4px; }
+  .labelrow label { margin-bottom: 0; }
+  .emojipanel {
+    position: absolute; z-index: 20; left: 0; right: 0; top: calc(100% + 4px); padding: 8px;
+    background: var(--panel); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 8px 24px rgba(0, 0, 0, .25);
+  }
+  .emojipanel[hidden] { display: none; }
+  .emojitabs { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 8px; }
+  .emojigrid { display: grid; grid-template-columns: repeat(8, 1fr); gap: 2px; }
+  .emo {
+    padding: 2px 0; border: 0; border-radius: 6px; background: transparent; cursor: pointer; color: var(--text);
+    font: 22px/1.4 "Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji", sans-serif;
+  }
+  .emo:hover, .emo:focus-visible { background: var(--paper); }
   .fontpick { position: relative; }
   .fontbtn {
     width: 100%; display: flex; justify-content: space-between; align-items: center; gap: 8px;
@@ -136,6 +150,7 @@
 
     <h3>Wat doen de instellingen?</h3>
     <ul>
+      <li><b>Emoji</b>: klik op <b>&#128512; Emoji</b> boven het tekstveld en kies een emoji. Hij komt op de plek van de cursor. Je kunt ook zelf een emoji typen of plakken. De printer print zwart-wit, dus een emoji komt zonder kleur, als puntjes, op het label. Groter lettertype geeft een duidelijker plaatje.</li>
       <li><b>Lettertype</b>: klik op het veld. Elk lettertype staat in zijn eigen stijl in de lijst; typ een naam om te zoeken. De lijst bestaat uit de lettertypen die op deze pc staan. Een nieuw lettertype installeer je op de pc (zie de README) en daarna laad je deze pagina opnieuw.</li>
       <li><b>Grootte (pt)</b>: hoe groot de letters zijn. Groter getal, grotere letters.</li>
       <li><b>Regelafstand</b>: ruimte tussen de regels.</li>
@@ -174,7 +189,15 @@
 </dialog>
 <main>
   <section>
-    <label for="text">Tekst</label>
+    <div class="labelrow">
+      <label for="text">Tekst</label>
+      <button type="button" class="chip" id="emojiBtn" aria-haspopup="true" aria-expanded="false" aria-controls="emojiPanel">&#128512; Emoji</button>
+      <div class="emojipanel" id="emojiPanel" hidden>
+        <div class="emojitabs" id="emojiTabs"></div>
+        <div class="emojigrid" id="emojiGrid"></div>
+        <div class="note">Of typ of plak zelf een emoji (Windows: Win + punt). Emoji komen zonder kleur, als puntjes, op het label.</div>
+      </div>
+    </div>
     <textarea id="text">Test Argox OS-214</textarea>
 
     <label id="fontLabel" for="fontBtn">Lettertype</label>
@@ -308,23 +331,101 @@ function readOpts(forSave) {
   return o;
 }
 
-function wrapParagraph(ctx, text, maxW) {
+// ---- Emoji: tekenen met het emojilettertype van het systeem, daarna omzetten naar puntjes ----
+function safeRegExp(source, flags, fallback) {
+  try { return new RegExp(source, flags); } catch (e) { return fallback; }   // oude browsers zonder \p{...}
+}
+// Een emoji (ook met huidskleur, vlag, ZWJ-reeks of keycap) wordt als eigen stuk tekst herkend.
+const EMOJI_RE = safeRegExp(String.raw`([\u{1F1E6}-\u{1F1FF}]{2}|[#*0-9]️?⃣|(?:\p{Emoji_Presentation}|\p{Extended_Pictographic}️)(?:️|‍(?:\p{Emoji_Presentation}|\p{Extended_Pictographic})️?|[\u{1F3FB}-\u{1F3FF}])*)`, 'u', /(?!)/);
+const EMOJI_FONTS = '"Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji", "Twemoji Mozilla", sans-serif';
+const emojiFontStr = fs => fs + 'px ' + EMOJI_FONTS;
+
+function makeMeasure(ctx, mainFont, fs) {
+  const emojiFont = emojiFontStr(fs);
+  return s => {
+    let w = 0;
+    s.split(EMOJI_RE).forEach((part, k) => {
+      if (!part) return;
+      ctx.font = (k % 2) ? emojiFont : mainFont;
+      w += ctx.measureText(part).width;
+    });
+    ctx.font = mainFont;
+    return w;
+  };
+}
+
+function splitGraphemes(word) {         // houdt een emoji (ook samengestelde) in één stuk
+  if (typeof Intl !== 'undefined' && Intl.Segmenter) {
+    return Array.from(new Intl.Segmenter(undefined, { granularity: 'grapheme' }).segment(word), s => s.segment);
+  }
+  return Array.from(word);
+}
+
+// Floyd-Steinberg: kleur en grijs worden puntjes, zodat een emoji herkenbaar blijft op een zwart-wit printer.
+function ditherRegion(d, W, H, r, thr) {
+  const x0 = Math.max(0, r.x), y0 = Math.max(0, r.y), x1 = Math.min(W, r.x + r.w), y1 = Math.min(H, r.y + r.h);
+  const w = x1 - x0, h = y1 - y0;
+  if (w <= 0 || h <= 0) return;
+  // Donkere delen (ogen, contouren) worden volledig zwart; lichtere vlakken krijgen een ijle puntenstructuur.
+  // De schuifregelaar Zwartheid verschuift de grens tussen die twee.
+  const g = new Float32Array(w * h);
+  const cut = Math.min(0.6, Math.max(0.15, 0.35 + (thr - 160) * 0.002));
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const i = ((y0 + y) * W + (x0 + x)) * 4;
+    const lum = (d[i] * 0.3 + d[i + 1] * 0.59 + d[i + 2] * 0.11) / 255;
+    const b = lum < cut ? 0 : 0.55 + 0.45 * ((lum - cut) / (1 - cut));
+    g[y * w + x] = 255 * b;
+  }
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const k = y * w + x, old = g[k], nv = old < 128 ? 0 : 255, err = old - nv;
+    g[k] = nv;
+    if (x + 1 < w) g[k + 1] += err * 7 / 16;
+    if (y + 1 < h) {
+      if (x > 0) g[k + w - 1] += err * 3 / 16;
+      g[k + w] += err * 5 / 16;
+      if (x + 1 < w) g[k + w + 1] += err * 1 / 16;
+    }
+  }
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const i = ((y0 + y) * W + (x0 + x)) * 4, v = g[y * w + x];
+    d[i] = d[i + 1] = d[i + 2] = v; d[i + 3] = 255;
+  }
+}
+
+// Gewone tekst: harde drempel. Emoji-vlakken: puntjes.
+function binarize(ctx, w, h, thr, rects) {
+  const img = ctx.getImageData(0, 0, w, h), d = img.data;
+  const skip = new Uint8Array(w * h);
+  rects.forEach(r => {
+    const x1 = Math.min(w, r.x + r.w), y1 = Math.min(h, r.y + r.h);
+    for (let y = Math.max(0, r.y); y < y1; y++) for (let x = Math.max(0, r.x); x < x1; x++) skip[y * w + x] = 1;
+  });
+  for (let p = 0; p < w * h; p++) {
+    if (skip[p]) continue;
+    const i = p * 4, lum = d[i] * 0.3 + d[i + 1] * 0.59 + d[i + 2] * 0.11, v = lum < thr ? 0 : 255;
+    d[i] = d[i + 1] = d[i + 2] = v; d[i + 3] = 255;
+  }
+  rects.forEach(r => ditherRegion(d, w, h, r, thr));
+  ctx.putImageData(img, 0, 0);
+}
+
+function wrapParagraph(measure, text, maxW) {
   if (text === '') return [''];
   const words = text.split(/(\s+)/).filter(s => s.length);
   const lines = []; let cur = '';
-  const pushLong = word => {            // woord breder dan de regel: op tekens afbreken
+  const pushLong = word => {            // woord breder dan de regel: afbreken, maar een emoji niet doormidden
     let part = '';
-    for (const ch of word) {
-      if (ctx.measureText(part + ch).width > maxW && part) { lines.push(part); part = ch; } else part += ch;
+    for (const ch of splitGraphemes(word)) {
+      if (measure(part + ch) > maxW && part) { lines.push(part); part = ch; } else part += ch;
     }
     return part;
   };
   for (const w of words) {
     const test = cur + w;
-    if (ctx.measureText(test).width <= maxW) { cur = test; continue; }
+    if (measure(test) <= maxW) { cur = test; continue; }
     if (cur.trim()) { lines.push(cur.trimEnd()); cur = ''; }
     const wt = w.trimStart();
-    if (ctx.measureText(wt).width <= maxW) cur = wt; else cur = pushLong(wt);
+    if (measure(wt) <= maxW) cur = wt; else cur = pushLong(wt);
   }
   lines.push(cur.trimEnd());
   return lines;
@@ -335,6 +436,7 @@ function buildCanvas(o) {
   const fontStr = (o.italic ? 'italic ' : '') + (o.bold ? 'bold ' : '') + fs + 'px "' + o.font + '"';
   const m = document.createElement('canvas').getContext('2d');
   m.font = fontStr;
+  const measure = makeMeasure(m, fontStr, fs);
 
   const rollPx = Math.round(o.rollMm * PX_PER_MM);
   const mPx = Math.round(o.margin * PX_PER_MM);
@@ -347,10 +449,10 @@ function buildCanvas(o) {
   if (along) lines = paragraphs;
   else {
     if (maxW < fs) warnings.push('De marge is te groot voor deze rolbreedte.');
-    lines = [].concat(...paragraphs.map(p => wrapParagraph(m, p, Math.max(maxW, 1))));
+    lines = [].concat(...paragraphs.map(p => wrapParagraph(measure, p, Math.max(maxW, 1))));
   }
   const lh = fs * o.spacing;
-  const contentW = Math.max(1, ...lines.map(l => m.measureText(l).width));
+  const contentW = Math.max(1, ...lines.map(l => measure(l)));
   const contentH = lines.length * lh;
 
   let lw, lhgt, yStart;
@@ -365,24 +467,35 @@ function buildCanvas(o) {
   layout.width = lw; layout.height = lhgt;
   const c = layout.getContext('2d');
   c.fillStyle = '#fff'; c.fillRect(0, 0, lw, lhgt);
-  c.fillStyle = '#000'; c.font = fontStr; c.textBaseline = 'middle'; c.textAlign = o.align;
-  const x = o.align === 'left' ? mPx : o.align === 'right' ? lw - mPx : lw / 2;
+  c.fillStyle = '#000'; c.textBaseline = 'middle'; c.textAlign = 'left';
+  const emojiRects = [];
   lines.forEach((line, i) => {
     const y = yStart + (i + 0.5) * lh;
-    c.fillText(line, x, y);
+    const total = measure(line);
+    const xStart = o.align === 'left' ? mPx : o.align === 'right' ? lw - mPx - total : (lw - total) / 2;
+    let x = xStart;
+    line.split(EMOJI_RE).forEach((part, k) => {          // oneven delen zijn emoji
+      if (!part) return;
+      const isEmoji = k % 2 === 1;
+      c.font = isEmoji ? emojiFontStr(fs) : fontStr;
+      const w = c.measureText(part).width;
+      c.fillText(part, x, y);
+      if (isEmoji) emojiRects.push({ x: Math.floor(x) - 1, y: Math.floor(y - fs * 0.62), w: Math.ceil(w) + 2, h: Math.ceil(fs * 1.24) });
+      x += w;
+    });
     if (o.underline && line) {
-      const w = c.measureText(line).width;
-      const x0 = o.align === 'left' ? x : o.align === 'right' ? x - w : x - w / 2;
       const th = Math.max(1, Math.round(fs / 14));
-      c.fillRect(x0, Math.round(y + fs * 0.5), w, th);
+      c.fillRect(xStart, Math.round(y + fs * 0.5), total, th);
     }
   });
+  binarize(c, lw, lhgt, o.threshold, emojiRects);       // zwart-wit, emoji als puntjes
 
   let out;
   if (o.rotate === 0) out = layout;
   else {
     out = document.createElement('canvas');
     const oc = out.getContext('2d');
+    oc.imageSmoothingEnabled = false;                    // pixels exact overnemen bij draaien
     if (o.rotate === 180) { out.width = lw; out.height = lhgt; oc.translate(lw, lhgt); oc.rotate(Math.PI); }
     else if (o.rotate === 90) { out.width = lhgt; out.height = lw; oc.translate(lhgt, 0); oc.rotate(Math.PI / 2); }
     else { out.width = lhgt; out.height = lw; oc.translate(0, lw); oc.rotate(-Math.PI / 2); }
@@ -396,6 +509,7 @@ function buildCanvas(o) {
     const shifted = document.createElement('canvas');
     shifted.width = out.width; shifted.height = out.height;
     const sc = shifted.getContext('2d');
+    sc.imageSmoothingEnabled = false;
     sc.fillStyle = '#fff'; sc.fillRect(0, 0, shifted.width, shifted.height);
     sc.drawImage(out, shiftPx, 0);
     out = shifted;
@@ -528,6 +642,73 @@ const fontPicker = (() => {
   });
   document.addEventListener('mousedown', e => { if (!panel.hidden && !$('fontpick').contains(e.target)) close(false); });
   return { build, setFont };
+})();
+
+// ---- Emoji-kiezer: voegt een emoji in op de plek van de cursor ----
+const emojiPicker = (() => {
+  const SETS = [
+    ['Smileys', '\u{1F600} \u{1F603} \u{1F604} \u{1F601} \u{1F606} \u{1F605} \u{1F602} \u{1F642} \u{1F609} \u{1F60A} \u{1F60D} \u{1F618} \u{1F60E} \u{1F913} \u{1F914} \u{1F610} \u{1F634} \u{1F622} \u{1F621} \u{1F973} \u{1F929} \u{1F607} \u{1F644} \u{1F62C}'],
+    ['Gebaren', '\u{1F44D} \u{1F44E} \u{1F44C} ✌ \u{1F91E} \u{1F44F} \u{1F64F} \u{1F4AA} \u{1F44B} ☝ \u{1F449} \u{1F448} \u{1F446} \u{1F447} ✋ \u{1F91D} ❤ \u{1F49B} \u{1F49A} \u{1F499} \u{1F49C} \u{1F5A4} \u{1F494} ⭐'],
+    ['Natuur', '\u{1F436} \u{1F431} \u{1F42D} \u{1F430} \u{1F98A} \u{1F43B} \u{1F43C} \u{1F438} \u{1F435} \u{1F414} \u{1F427} \u{1F426} \u{1F986} \u{1F41D} \u{1F98B} \u{1F422} \u{1F41F} \u{1F333} \u{1F338} \u{1F33B} \u{1F340} \u{1F308} ☀ \u{1F319}'],
+    ['Eten', '\u{1F34E} \u{1F34C} \u{1F347} \u{1F353} \u{1F352} \u{1F34D} \u{1F955} \u{1F33D} \u{1F966} \u{1F35E} \u{1F9C0} \u{1F355} \u{1F354} \u{1F35F} \u{1F363} \u{1F366} \u{1F370} \u{1F36A} ☕ \u{1F37A} \u{1F377} \u{1F95B} \u{1F36B} \u{1F36F}'],
+    ['Voorwerpen', '\u{1F4E6} \u{1F4EC} ✉ \u{1F4DE} ☎ \u{1F4A1} \u{1F527} \u{1F528} \u{1F511} \u{1F512} \u{1F513} \u{1F9F0} ✂ \u{1F4CC} \u{1F4CE} \u{1F4C5} \u{1F552} \u{1F3F7} \u{1F6D2} \u{1F4B0} \u{1F381} \u{1F5A8} \u{1F4BB} \u{1F4F1}'],
+    ['Symbolen', '⚠ ✅ ❌ ❗ ❓ ➡ ⬅ ⬆ ⬇ ♻ \u{1F6AB} ⛔ ✔ ➕ ➖ \u{1F525} ❄ \u{1F4A7} ⚡ ☣ ☢ \u{1F514} \u{1F17F} \u{1F50B}'],
+    ['Plaatsen', '\u{1F3E0} \u{1F3E2} \u{1F3E5} \u{1F3EB} \u{1F697} \u{1F69A} \u{1F6B2} ✈ \u{1F680} ⛵ \u{1F691} \u{1F692} \u{1F6A6} \u{1F4CD} \u{1F5FA} \u{1F9ED} ⛽ \u{1F6BB} \u{1F6B9} \u{1F6BA} ♿ \u{1F6D7} \u{1F6AA} ⌛']
+  ];
+  const RECENT_KEY = 'argox-label-emoji-v1';
+  const TEXT_ONLY = safeRegExp(String.raw`^\p{Extended_Pictographic}$`, 'u', /(?!)/);
+  const EMOJI_PRES = safeRegExp(String.raw`\p{Emoji_Presentation}`, 'u', /(?!)/);
+  // Symbolen zonder emoji-weergave (zoals het hart) krijgen een variatieteken, zodat ze als emoji worden herkend.
+  const norm = s => (TEXT_ONLY.test(s) && !EMOJI_PRES.test(s)) ? s + '️' : s;
+  const btn = $('emojiBtn'), panel = $('emojiPanel'), tabs = $('emojiTabs'), grid = $('emojiGrid');
+  let currentName = null;              // tabblad op naam, want "Recent" kan verschijnen en de volgorde verschuiven
+
+  function recents() { try { return JSON.parse(localStorage.getItem(RECENT_KEY) || '[]'); } catch (e) { return []; } }
+  function pushRecent(e) {
+    try { localStorage.setItem(RECENT_KEY, JSON.stringify([e].concat(recents().filter(x => x !== e)).slice(0, 16))); } catch (err) { /* niet erg */ }
+  }
+  function sets() {
+    const r = recents();
+    return (r.length ? [['Recent', r]] : []).concat(SETS.map(([name, list]) => [name, list.split(' ').map(norm)]));
+  }
+  function insert(e) {
+    const t = $('text'), a = t.selectionStart, z = t.selectionEnd;
+    t.focus({ preventScroll: true });
+    t.setRangeText(e, a, z, 'end');
+    t.dispatchEvent(new Event('input', { bubbles: true }));
+    const hadRecent = recents().length > 0;
+    pushRecent(e);
+    if (!hadRecent) draw();            // het tabblad "Recent" verschijnt nu
+  }
+  function draw() {
+    const all = sets();
+    let idx = all.findIndex(([name]) => name === currentName);
+    if (idx < 0) idx = 0;
+    currentName = all[idx][0];
+    tabs.textContent = '';
+    all.forEach(([name], i) => {
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'chip' + (i === idx ? ' active' : ''); b.textContent = name;
+      b.onclick = () => { currentName = name; draw(); };
+      tabs.appendChild(b);
+    });
+    grid.textContent = '';
+    all[idx][1].forEach(e => {
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'emo'; b.textContent = e; b.setAttribute('aria-label', 'Emoji ' + e);
+      b.addEventListener('mousedown', ev => ev.preventDefault());       // de cursor in het tekstveld blijft staan
+      b.onclick = () => insert(e);
+      grid.appendChild(b);
+    });
+  }
+  function open() { currentName = null; draw(); panel.hidden = false; btn.setAttribute('aria-expanded', 'true'); }
+  function close(focusBtn) { panel.hidden = true; btn.setAttribute('aria-expanded', 'false'); if (focusBtn) btn.focus(); }
+  btn.addEventListener('click', () => (panel.hidden ? open() : close(false)));
+  panel.addEventListener('keydown', e => { if (e.key === 'Escape') { e.preventDefault(); close(true); } });
+  document.addEventListener('mousedown', e => {
+    if (!panel.hidden && !panel.contains(e.target) && e.target !== btn) close(false);
+  });
+  return { insert, close };
 })();
 
 // ---- Controle na het afdrukken en popup met uitleg ----

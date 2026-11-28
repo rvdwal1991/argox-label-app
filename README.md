@@ -11,6 +11,7 @@ Je typt de tekst, kiest lettertype, grootte en rolbreedte, ziet direct een voorb
 ## Functies
 
 - Tekst met meerdere regels, elk lettertype dat op de pc staat, grootte, vet, cursief, onderstrepen, uitlijning, regelafstand en marge
+- **Emoji** invoegen via een kiezer, of zelf typen of plakken (worden zwart-wit met puntjes afgedrukt)
 - Rolbreedte instelbaar (tot 104 mm), lengte volgt de tekst
 - Draaiing van 0°, 90°, 180° en 270°, bijvoorbeeld voor tekst langs de rol
 - Verschuiving in mm om de afdruk in het midden van het papier te krijgen
@@ -163,6 +164,14 @@ Dit staat ook onder de **Help**-knop in de app.
 3. Zet de rolbreedte op de breedte van het papier in de printer.
 4. Klik op **Afdrukken** (of eerst op **Controle**).
 5. Staat de tekst niet in het midden? Gebruik **Verschuiving** (plus is naar rechts, min naar links).
+
+## Emoji
+
+Met de knop **😀 Emoji** boven het tekstveld voeg je een emoji toe op de plek van de cursor. De kiezer heeft tabbladen (Smileys, Gebaren, Natuur, Eten, Voorwerpen, Symbolen en Plaatsen) en onthoudt je laatst gebruikte emoji. Je kunt ook zelf een emoji typen of plakken (Windows: Win + punt; macOS: Ctrl + Cmd + spatie).
+
+**Hoe een emoji wordt afgedrukt:** de app tekent hem met het emojilettertype van je systeem. De printer kan alleen zwart en wit, dus de kleur gaat verloren: donkere delen (ogen, contouren) worden zwart en lichtere vlakken krijgen een puntenstructuur. De schuifregelaar *Zwartheid* verschuift de grens daartussen. Hoe groter het lettertype, hoe duidelijker de emoji; op kleine formaten kan hij een vlek worden. Bekijk altijd eerst het voorbeeld.
+
+Op **Linux** heb je een emojilettertype nodig, bijvoorbeeld `fonts-noto-color-emoji` (Debian/Ubuntu: `sudo apt install fonts-noto-color-emoji`). Dit is niet getest op Linux.
 
 ## Lettertypen
 
