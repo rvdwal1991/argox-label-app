@@ -4,5 +4,7 @@ Name=Argox Label
 Comment=Tekstlabels afdrukken op de Argox-printer
 # Pas het pad aan naar de map waar je de app hebt gezet.
 Exec=sh -c 'cd "/PAD/NAAR/argox-label-app" && ./start.sh'
+# Pas ook het pad naar het icoon aan.
+Icon=/PAD/NAAR/argox-label-app/logo.png
 Terminal=true
 Categories=Utility;

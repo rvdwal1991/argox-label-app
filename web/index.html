@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Argox Label</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' rx='96' fill='%231F5FD1'/%3E%3Cpolygon points='96,80 416,80 416,392 384,424 352,392 320,424 288,392 256,424 224,392 192,424 160,392 128,424 96,392' fill='%23fff'/%3E%3Cg fill='none' stroke='%230F1B33' stroke-width='40' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='176,330 256,150 336,330'/%3E%3Cline x1='206' y1='270' x2='306' y2='270'/%3E%3C/g%3E%3C/svg%3E">
 <style>
   :root {
     --bg: #f4f5f7; --panel: #ffffff; --text: #1d2330; --muted: #5d6677; --line: #d9dde5;
@@ -58,6 +59,37 @@
   .stage canvas { display: block; margin: 0 auto; background: #fff; box-shadow: 0 1px 6px rgba(0,0,0,.35); image-rendering: pixelated; }
   .warn { color: var(--err); font-size: 13px; margin-top: 8px; min-height: 18px; }
   .note { color: var(--muted); font-size: 12px; margin-top: 10px; }
+  .fontpick { position: relative; }
+  .fontbtn {
+    width: 100%; display: flex; justify-content: space-between; align-items: center; gap: 8px;
+    padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg);
+    color: var(--text); font: inherit; cursor: pointer; text-align: left;
+  }
+  .fontbtn .fname { font-size: 18px; line-height: 1.3; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .fontbtn .caret { color: var(--muted); }
+  .fontpanel {
+    position: absolute; z-index: 20; left: 0; right: 0; top: calc(100% + 4px); padding: 8px;
+    background: var(--panel); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 8px 24px rgba(0, 0, 0, .25);
+  }
+  .fontpanel[hidden] { display: none; }
+  .fontpanel input[type=search] {
+    width: 100%; margin-bottom: 6px; padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px;
+    background: var(--bg); color: var(--text); font: inherit;
+  }
+  #fontList { max-height: 340px; overflow: auto; }
+  .fontrow {
+    padding: 6px 10px; border-radius: 6px; font-size: 20px; line-height: 1.35; cursor: pointer;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .fontrow { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+  .fontrow .rn { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  .fontrow .rp {
+    flex: none; max-width: 40%; overflow: hidden; text-overflow: ellipsis; color: var(--muted);
+    font: 12px "Segoe UI", system-ui, sans-serif;
+  }
+  .fontrow.active { background: var(--paper); }
+  .fontrow[aria-selected="true"] { outline: 2px solid var(--accent); outline-offset: -2px; }
+  .fontempty { padding: 10px; color: var(--muted); font-size: 13px; }
   header.top { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
   dialog {
     width: min(560px, calc(100% - 32px)); max-height: 85vh; padding: 0; overflow: auto;
@@ -104,6 +136,7 @@
 
     <h3>Wat doen de instellingen?</h3>
     <ul>
+      <li><b>Lettertype</b>: klik op het veld. Elk lettertype staat in zijn eigen stijl in de lijst; typ een naam om te zoeken. De lijst bestaat uit de lettertypen die op deze pc staan. Een nieuw lettertype installeer je op de pc (zie de README) en daarna laad je deze pagina opnieuw.</li>
       <li><b>Grootte (pt)</b>: hoe groot de letters zijn. Groter getal, grotere letters.</li>
       <li><b>Regelafstand</b>: ruimte tussen de regels.</li>
       <li><b>Uitlijning</b>: tekst links, in het midden of rechts.</li>
@@ -144,8 +177,18 @@
     <label for="text">Tekst</label>
     <textarea id="text">Test Argox OS-214</textarea>
 
-    <label for="font">Lettertype</label>
-    <select id="font"></select>
+    <label id="fontLabel" for="fontBtn">Lettertype</label>
+    <div class="fontpick" id="fontpick">
+      <input type="hidden" id="font" value="Arial">
+      <button type="button" id="fontBtn" class="fontbtn" aria-haspopup="listbox" aria-expanded="false" aria-labelledby="fontLabel fontBtnName">
+        <span id="fontBtnName" class="fname">Arial</span><span class="caret" aria-hidden="true">&#9662;</span>
+      </button>
+      <div class="fontpanel" id="fontPanel" hidden>
+        <input type="search" id="fontSearch" data-nostate placeholder="Zoek een lettertype&hellip;" autocomplete="off" aria-label="Zoek een lettertype">
+        <div id="fontList" role="listbox" aria-label="Lettertypen"></div>
+        <div class="fontempty" id="fontEmpty" hidden>Geen lettertype gevonden.</div>
+      </div>
+    </div>
 
     <div class="row">
       <div>
@@ -414,6 +457,79 @@ async function send(dry) {
   }
 }
 
+// ---- Lettertype-kiezer: toont elk lettertype in zijn eigen stijl ----
+const fontPicker = (() => {
+  const hidden = $('font'), btn = $('fontBtn'), nameEl = $('fontBtnName');
+  const panel = $('fontPanel'), list = $('fontList'), search = $('fontSearch'), empty = $('fontEmpty');
+  let rows = [], active = -1;
+  const family = n => '"' + String(n).replace(/["\\]/g, '') + '", sans-serif';
+  const shown = () => rows.filter(r => !r.hidden);
+
+  function setFont(name, fire) {
+    hidden.value = name;
+    nameEl.textContent = name;
+    nameEl.style.fontFamily = family(name);
+    rows.forEach(r => r.setAttribute('aria-selected', r.dataset.name === name ? 'true' : 'false'));
+    if (fire) hidden.dispatchEvent(new Event('input', { bubbles: true }));
+  }
+  function setActive(i) {
+    const v = shown();
+    rows.forEach(r => r.classList.remove('active'));
+    if (!v.length) { active = -1; return; }
+    active = Math.max(0, Math.min(v.length - 1, i));
+    v[active].classList.add('active');
+    v[active].scrollIntoView({ block: 'nearest' });
+  }
+  function filter(q) {
+    const s = q.trim().toLowerCase();
+    rows.forEach(r => { r.hidden = !!s && !r.dataset.name.toLowerCase().includes(s); });
+    empty.hidden = shown().length > 0;
+    setActive(0);
+  }
+  function open() {
+    panel.hidden = false; btn.setAttribute('aria-expanded', 'true');
+    search.value = ''; filter('');
+    const idx = shown().findIndex(r => r.dataset.name === hidden.value);
+    setActive(idx >= 0 ? idx : 0);
+    search.focus();
+  }
+  function close(focusBtn) {
+    panel.hidden = true; btn.setAttribute('aria-expanded', 'false');
+    if (focusBtn) btn.focus();
+  }
+  function choose(row) { if (!row) return; setFont(row.dataset.name, true); close(true); }
+  function build(names) {
+    list.textContent = '';
+    rows = names.map(n => {
+      const r = document.createElement('div');
+      r.className = 'fontrow'; r.setAttribute('role', 'option'); r.dataset.name = n; r.title = n;
+      const sample = document.createElement('span');          // naam in het lettertype zelf
+      sample.className = 'rn'; sample.textContent = n; sample.style.fontFamily = family(n);
+      const plain = document.createElement('span');           // gewone naam, voor symboollettertypen
+      plain.className = 'rp'; plain.textContent = n;
+      r.append(sample, plain);
+      r.addEventListener('mousedown', e => e.preventDefault());   // het zoekveld houdt de focus
+      r.addEventListener('click', () => choose(r));
+      list.appendChild(r);
+      return r;
+    });
+  }
+  btn.addEventListener('click', () => (panel.hidden ? open() : close(false)));
+  btn.addEventListener('keydown', e => {
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); if (panel.hidden) open(); }
+  });
+  search.addEventListener('input', () => filter(search.value));
+  search.addEventListener('keydown', e => {
+    if (e.key === 'ArrowDown') { e.preventDefault(); setActive(active + 1); }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); setActive(active - 1); }
+    else if (e.key === 'Enter') { e.preventDefault(); choose(shown()[active]); }
+    else if (e.key === 'Escape') { e.preventDefault(); close(true); }
+    else if (e.key === 'Tab') close(false);
+  });
+  document.addEventListener('mousedown', e => { if (!panel.hidden && !$('fontpick').contains(e.target)) close(false); });
+  return { build, setFont };
+})();
+
 // ---- Controle na het afdrukken en popup met uitleg ----
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const API_HEADERS = { 'X-Label-App': '1' };
@@ -518,8 +634,8 @@ async function init() {
   } catch (e) { setStatus('Server niet bereikbaar. Start de app opnieuw.', 'err'); }
 
   const fonts = (cfg.fonts && cfg.fonts.length) ? cfg.fonts : ['Arial', 'Courier New', 'Times New Roman', 'Verdana'];
-  fonts.forEach(f => { const op = document.createElement('option'); op.value = f; op.textContent = f; $('font').appendChild(op); });
-  $('font').value = fonts.includes(saved.font) ? saved.font : (fonts.includes('Arial') ? 'Arial' : fonts[0]);
+  fontPicker.build(fonts);
+  fontPicker.setFont(fonts.includes(saved.font) ? saved.font : (fonts.includes('Arial') ? 'Arial' : fonts[0]));
 
   (cfg.printers || []).forEach(p => { const op = document.createElement('option'); op.value = p; op.textContent = p; $('printer').appendChild(op); });
   const printers = cfg.printers || [];
@@ -544,7 +660,7 @@ async function init() {
   document.querySelectorAll('#align button').forEach(b => b.onclick = () => {
     document.querySelectorAll('#align button').forEach(x => x.classList.remove('active')); b.classList.add('active'); render();
   });
-  document.querySelectorAll('textarea, select, input').forEach(el => { el.addEventListener('input', render); el.addEventListener('change', render); });
+  document.querySelectorAll('textarea, select, input:not([data-nostate])').forEach(el => { el.addEventListener('input', render); el.addEventListener('change', render); });
   $('helpBtn').onclick = () => $('help').showModal();
   $('helpClose').onclick = () => $('help').close();
   $('help').addEventListener('click', e => { if (e.target === $('help')) $('help').close(); });

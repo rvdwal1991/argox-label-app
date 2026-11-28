@@ -1,5 +1,7 @@
 # Argox Label
 
+<p align="center"><img src="logo.svg" width="120" alt="Logo van Argox Label"></p>
+
 Een kleine webapp om tekstlabels te maken en af te drukken op een **Argox OS-214** (en verwante Argox-labelprinters) met **doorlopend materiaal**, zoals een rol van 70 mm breed waarvan de lengte afhangt van de tekst.
 
 Je typt de tekst, kiest lettertype, grootte en rolbreedte, ziet direct een voorbeeld op ware grootte en klikt op *Afdrukken*. De app draait **lokaal op je eigen pc**: er gaat niets naar internet.
@@ -25,6 +27,7 @@ Je typt de tekst, kiest lettertype, grootte en rolbreedte, ziet direct een voorb
 | `server.py`, `start.sh` | Linux-versie (Python 3 en CUPS) — **experimenteel, niet getest** |
 | `web/index.html` | De webpagina, gelijk voor beide systemen |
 | `argox-label.desktop.example` | Voorbeeld van een snelkoppeling voor Linux |
+| `logo.svg`, `logo.png`, `argox-label.ico` | Logo en icoon van de app (het icoon is voor je snelkoppeling) |
 
 ## Windows
 
@@ -125,6 +128,7 @@ Zonder `--printer` zoekt de app zelf een printer met "argox" of "os-214" in de n
 2. Kies bij *Locatie* het bestand `start.bat` in de map van de app (via *Bladeren…*) › *Volgende*.
 3. Geef hem een naam, bijvoorbeeld `Argox Label` › *Voltooien*.
 4. Wil je het zwarte venster niet in beeld: rechtsklik op de snelkoppeling › *Eigenschappen* › bij *Uitvoeren* kies je *Geminimaliseerd*.
+5. Een eigen icoon: rechtsklik op de snelkoppeling › *Eigenschappen* › *Ander pictogram…* › *Bladeren…* en kies `argox-label.ico` uit de map van de app.
 
 **Zonder zichtbaar venster:** zet bij *Doel* van de snelkoppeling (let op de aanhalingstekens en pas het pad aan):
 
@@ -159,6 +163,19 @@ Dit staat ook onder de **Help**-knop in de app.
 3. Zet de rolbreedte op de breedte van het papier in de printer.
 4. Klik op **Afdrukken** (of eerst op **Controle**).
 5. Staat de tekst niet in het midden? Gebruik **Verschuiving** (plus is naar rechts, min naar links).
+
+## Lettertypen
+
+De app gebruikt de **lettertypen die op je pc staan** (systeemlettertypen). De lijst wordt bij het openen van de pagina uit het systeem opgehaald. Het voorbeeld en de afdruk worden met precies die lettertypen getekend, en de afdruk is een afbeelding: je bent dus niet beperkt tot de lettertypen die in de printer zitten.
+
+In de keuzelijst staat elk lettertype in zijn eigen stijl, zodat je direct ziet hoe het eruitziet. Typ een naam om te zoeken. Bij symboollettertypen, waarvan de naam niet leesbaar is, staat de gewone naam er klein naast.
+
+**Een lettertype toevoegen** doe je op systeemniveau. De app pakt het daarna vanzelf op.
+
+- **Windows:** download het lettertype (`.ttf` of `.otf`; pak een zip eerst uit), rechtsklik erop › *Installeren voor alle gebruikers* (aanbevolen) of dubbelklik › *Installeren*. Je kunt het ook slepen in *Instellingen › Personalisatie › Lettertypen*. Laad daarna de pagina opnieuw (F5). Verschijnt het lettertype niet, start dan de app opnieuw.
+- **Linux:** kopieer het bestand naar `~/.local/share/fonts/`, voer `fc-cache -f` uit en controleer met `fc-list | grep -i naam`. Laad daarna de pagina opnieuw.
+
+Let op de licentie van een lettertype als je het deelt of commercieel gebruikt. Een lettertype dat alleen in een website zit (webfont) en niet op de pc is geïnstalleerd, kan de app niet gebruiken.
 
 ## Beperkingen
 
