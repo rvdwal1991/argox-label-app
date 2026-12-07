@@ -25,6 +25,7 @@ Je typt de tekst, kiest lettertype, grootte en rolbreedte, ziet direct een voorb
 | Bestand | Waarvoor |
 | --- | --- |
 | `server.ps1`, `start.bat` | Windows-versie (PowerShell, niets te installeren) |
+| `install-driver.ps1`, `install-driver.bat` | Windows: installeert een gedownloade driver en maakt de printer aan |
 | `server.py`, `start.sh` | Linux-versie (Python 3 en CUPS) — **experimenteel, niet getest** |
 | `web/index.html` | De webpagina, gelijk voor beide systemen |
 | `argox-label.desktop.example` | Voorbeeld van een snelkoppeling voor Linux |
@@ -48,6 +49,16 @@ Let op:
 - Kies de **taal** (PPLA of PPLB) die bij je printer past. Op een OS-214 (zonder *plus*) werkte hier de driver *Argox OS-214 plus PPLA*.
 - Een parallelle printer (LPT) wordt niet automatisch herkend. Heb je een USB-naar-parallel-adapter, dan maakt Windows een poort zoals `USB001`, `USB002` of `USB003` aan. Welke poort bij je adapter hoort, zie je bij het apparaat in Apparaatbeheer. Kies bij het toevoegen van de printer die poort, anders komt er niets uit.
 - Zet de printer in Windows op de naam **Argox OS-214**, of start de app met `-DefaultPrinter` (zie hieronder). Je kunt de printer ook in de app zelf kiezen.
+
+**Automatisch installeren (optioneel):** de drivers zelf zitten niet in deze repo (licentie van de fabrikanten, en Loftware vraagt om een formulier voor de download). Download de driver zelf van een van de links hierboven en laat daarna `install-driver.bat` de rest doen: driver toevoegen, poort kiezen en de printer aanmaken met de naam **Argox OS-214**.
+
+```bat
+install-driver.bat -DriverPath C:\Downloads\argox-driver.zip
+install-driver.bat -ListPorts
+install-driver.bat -SkipDriverInstall -DriverName "Argox OS-214 plus PPLA" -Port USB001
+```
+
+Het script vraagt zelf om beheerdersrechten. Het instellen van doorlopend materiaal (stap 2) blijft handwerk. Dit script is niet op Windows getest.
 
 ### 2. Doorlopend materiaal instellen (belangrijk)
 
