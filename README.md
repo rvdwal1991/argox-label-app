@@ -25,7 +25,9 @@ Je typt de tekst, kiest lettertype, grootte en rolbreedte, ziet direct een voorb
 | Bestand | Waarvoor |
 | --- | --- |
 | `server.ps1`, `start.bat` | Windows-versie (PowerShell, niets te installeren) |
-| `install-driver.ps1`, `install-driver.bat` | Windows: installeert een gedownloade driver en maakt de printer aan |
+| `Setup.bat`, `Setup.ps1` | Windows: **eenmalige installatie** (driver, printer, snelkoppeling) |
+| `setup.sh` | Linux: eenmalige installatie (driver, printer, programmasnelkoppeling), niet getest |
+| `drivers/` | De printerdrivers: `Argox_12.5.0.exe` (Windows) en `ARGOX_Linux_Printer_Driver-V1.10.0(64-bit).tar.gz` (Linux) |
 | `server.py`, `start.sh` | Linux-versie (Python 3 en CUPS) — **experimenteel, niet getest** |
 | `web/index.html` | De webpagina, gelijk voor beide systemen |
 | `argox-label.desktop.example` | Voorbeeld van een snelkoppeling voor Linux |
@@ -35,30 +37,35 @@ Je typt de tekst, kiest lettertype, grootte en rolbreedte, ziet direct een voorb
 
 Getest met: Windows 11, Windows PowerShell 5.1 (zit in Windows) en een Argox OS-214 die via een USB-naar-parallel-adapter was aangesloten.
 
-### 1. Printerdriver installeren
+### 1. Alles in een keer installeren
 
-De app drukt af via een gewone Windows-printer, dus je hebt eerst een werkende driver nodig. Kies een driver van een van deze bronnen:
+Alle drivers zitten in de map `drivers\` van deze repo, dus je hoeft niets apart te downloaden.
 
-- **Seagull Scientific / BarTender** heeft gratis Windows-drivers voor veel Argox-modellen, onder andere een *Argox OS-214 Zip*: [bartendersoftware.com — Argox OS-214 Zip](https://bartendersoftware.com/es/resources/printer-drivers/argox/argox-os-214-zip)
-- **Loftware** heeft een gratis Argox-driver voor Windows: [drivers.loftware.com/brand/argox](https://drivers.loftware.com/brand/argox)
-- De downloadpagina van **Argox zelf**: [argox.com/download](https://www.argox.com/download/)
+1. Download of clone deze repository naar een map, bijvoorbeeld `C:\Argox-label` (bij een zip: eerst uitpakken).
+2. Zet de printer aan en sluit hem aan.
+3. Dubbelklik op **`Setup.bat`** en bevestig de vraag om beheerdersrechten.
+
+Het script pakt `drivers\Argox_12.5.0.exe` uit, installeert de driver en maakt de printer **Argox OS-214** aan met de Seagull DriverWizard (model *Argox OS-214 plus PPLA*, aangeroepen met `DriverWizard.exe install /name /model /port`). Daarna zet het een snelkoppeling **Argox Label** op je Bureaublad en in het Startmenu, en start de app.
+
+De poort zoekt het script zelf (een USB-naar-parallel-adapter verschijnt als `USB001`, `USB002`, ...). Zijn het er meer dan een, dan vraagt het welke. Opties:
+
+```bat
+Setup.bat -Port USB001
+Setup.bat -Model "Argox OS-214 plus PPLB"
+Setup.bat -TrustPublisher
+Setup.bat -NoShortcut -NoStart
+```
+
+`-TrustPublisher` zet het meegeleverde Seagull-certificaat bij *Vertrouwde uitgevers*, zodat Windows geen vraag meer stelt of je de driversoftware wilt installeren. Zonder die optie kan die vraag verschijnen: kies dan *Installeren*.
+
+Wil je de wizard liever zelf doorlopen? Start `drivers\Argox_12.5.0.exe`, pak uit en start `DriverWizard.exe` (kies *Install printer drivers*).
 
 Let op:
 
-- Kies het model dat bij je printer past. Voor de OS-214 bestaan varianten (bijvoorbeeld *plus*, *Pro*, *Zip*). Ik heb niet kunnen controleren welke driver voor het kale OS-214-model het officiële advies is.
-- Kies de **taal** (PPLA of PPLB) die bij je printer past. Op een OS-214 (zonder *plus*) werkte hier de driver *Argox OS-214 plus PPLA*.
-- Een parallelle printer (LPT) wordt niet automatisch herkend. Heb je een USB-naar-parallel-adapter, dan maakt Windows een poort zoals `USB001`, `USB002` of `USB003` aan. Welke poort bij je adapter hoort, zie je bij het apparaat in Apparaatbeheer. Kies bij het toevoegen van de printer die poort, anders komt er niets uit.
-- Zet de printer in Windows op de naam **Argox OS-214**, of start de app met `-DefaultPrinter` (zie hieronder). Je kunt de printer ook in de app zelf kiezen.
-
-**Automatisch installeren (optioneel):** de drivers zelf zitten niet in deze repo (licentie van de fabrikanten, en Loftware vraagt om een formulier voor de download). Download de driver zelf van een van de links hierboven en laat daarna `install-driver.bat` de rest doen: driver toevoegen, poort kiezen en de printer aanmaken met de naam **Argox OS-214**.
-
-```bat
-install-driver.bat -DriverPath C:\Downloads\argox-driver.zip
-install-driver.bat -ListPorts
-install-driver.bat -SkipDriverInstall -DriverName "Argox OS-214 plus PPLA" -Port USB001
-```
-
-Het script vraagt zelf om beheerdersrechten. Het instellen van doorlopend materiaal (stap 2) blijft handwerk. Dit script is niet op Windows getest.
+- De driver is 64-bit en hoort bij Windows 10/11. Voor de OS-214 bestaan varianten (*plus*, *Pro*, *Zip*, PPLA/PPLB/PPLZ); standaard is *Argox OS-214 plus PPLA*, wat hier op een OS-214 (zonder *plus*) werkte.
+- Een parallelle printer (LPT) wordt niet automatisch herkend; een USB-naar-parallel-adapter maakt een poort `USBnnn` aan. Staat de printer uit tijdens de setup, dan ontbreekt die poort.
+- Wil je de printer onder een andere naam: `Setup.bat -PrinterName "Mijn Argox"` en start de app met `-DefaultPrinter` (zie hieronder).
+- Bronnen en nieuwere drivers: [Loftware](https://drivers.loftware.com/brand/argox), [BarTender](https://bartendersoftware.com/es/resources/printer-drivers/argox/argox-os-214-zip) en [Argox](https://www.argox.com/download/).
 
 ### 2. Doorlopend materiaal instellen (belangrijk)
 
@@ -74,6 +81,8 @@ Waarom: staat de driver op labels met spleten, dan zoekt de printer na het afdru
 **Kalibreren** doe je bij nieuw of ander materiaal: rol erin, deksel dicht, printer uit, houd **Feed** ingedrukt terwijl je de printer aanzet tot de motor draait en laat los zodra hij begint te printen (handleiding, *Performing Calibration and Configuration*). De menunamen hierboven zijn van een Nederlandstalige Windows en kunnen per driverversie iets verschillen.
 
 ### 3. De app starten
+
+Na `Setup.bat` start je de app met de snelkoppeling **Argox Label** (Bureaublad of Startmenu). Handmatig kan ook:
 
 1. Download of clone deze repository naar een map, bijvoorbeeld `C:\Argox-label`.
 2. Dubbelklik op **`start.bat`**. De browser opent op <http://127.0.0.1:8765/>. Laat het zwarte venster openstaan zolang je de app gebruikt.
@@ -102,23 +111,31 @@ Op Debian/Ubuntu:
 sudo apt install cups fontconfig python3
 ```
 
-### 2. Printerdriver
+### 2. Alles in een keer installeren
 
-Argox biedt voor de OS-214-serie een **Linux-driver voor CUPS** aan (CUPS 2.1 of nieuwer), te vinden op de productpagina's, bijvoorbeeld [OS-214 Pro](https://argox.com/products-detail/os-214_pro/) en [OS-214EX / OS-200](https://www.argox.com/product/os-214ex-os-200/). Voor het kale OS-214-model heb ik geen aparte Linux-driver gevonden en ik weet niet of die ook jouw printer ondersteunt. Controleer dat vooraf bij Argox.
+De Argox Linux-driver (V1.10.0, 64-bit, voor CUPS) zit in `drivers/`. Met een script installeer je driver, printer en programmasnelkoppeling:
 
-Voeg de printer daarna toe via de CUPS-webpagina op <http://localhost:631> (*Administration › Add Printer*) of met `lpadmin`, en controleer:
+```sh
+git clone https://github.com/rvdwal1991/argox-label-app.git
+cd argox-label-app
+sh setup.sh
+```
+
+Het script pakt de driver uit, draait `sudo bash ./install` (installeert de PPD's in `/usr/share/cups/model/argox`), zoekt de printer via `lpinfo -v` en maakt hem aan met `lpadmin` en de PPD *argox_OS-214_plus_ppla* (aanpassen met `PPD_NAME=argox_OS-214_Pro_pplb.ppd sh setup.sh`). Vindt het geen enkele Argox, dan kies je uit de lijst of geef je zelf een URI op: `sh setup.sh --uri usb://...`.
+
+Handmatig kan ook: pak het pakket uit, voer `sudo bash ./install` uit en voeg de printer toe via <http://localhost:631> (*Administration › Add Printer*) of met `lpadmin`. Controleer met:
 
 ```sh
 lpstat -p        # de printer moet er staan en niet 'disabled' zijn
 ```
 
-Of een eigen formaat zoals 70 × 26,8 mm werkt, hangt van de driver (PPD) af. De app vraagt dat aan met `-o media=Custom.BREEDTExHOOGTEmm`.
+Of een eigen formaat zoals 70 × 26,8 mm werkt, hangt van de driver (PPD) af. De app vraagt dat aan met `-o media=Custom.BREEDTExHOOGTEmm`. Het pakket bevat ook `addmediasize` om een formaat aan de PPD's toe te voegen (zie de PDF in het pakket).
 
 ### 3. Starten
 
+Na `setup.sh` staat *Argox Label* in je programmamenu. Of in de terminal:
+
 ```sh
-git clone <url-van-deze-repository> argox-label-app
-cd argox-label-app
 sh start.sh
 ```
 
@@ -217,4 +234,4 @@ Let op de licentie van een lettertype als je het deelt of commercieel gebruikt. 
 
 ## Licentie
 
-[MIT](LICENSE)
+De code van de app is [MIT](LICENSE). De drivers in `drivers/` zijn van Argox/Seagull en vallen niet onder die licentie; ze worden meegeleverd voor gemak.
